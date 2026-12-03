@@ -2077,6 +2077,7 @@ pub struct FuzzyFileSearchSessionCompletedNotification {
 
 server_notification_definitions! {
     /// NEW NOTIFICATIONS
+    ToolCallOrigin => "tool/callOrigin" (v2::ToolCallOriginNotification),
     Error => "error" (v2::ErrorNotification),
     ThreadStarted => "thread/started" (v2::ThreadStartedNotification),
     ThreadStatusChanged => "thread/status/changed" (v2::ThreadStatusChangedNotification),
@@ -4759,3 +4760,28 @@ mod tests {
 #[cfg(test)]
 #[path = "common_tests.rs"]
 mod common_tests;
+
+#[cfg(test)]
+mod tool_call_origin_tests {
+    use super::*;
+
+    #[test]
+    fn tool_call_origin_roundtrips_and_keeps_unknown_as_null() {
+        for origin in [Some("item-exec".to_owned()), None] {
+            let notification = ServerNotification::ToolCallOrigin(v2::ToolCallOriginNotification {
+                thread_id: "thread-1".into(),
+                turn_id: "turn-1".into(),
+                call_id: "exec-child".into(),
+                origin_item_id: origin.clone(),
+            });
+            let value = serde_json::to_value(&notification).unwrap();
+            assert_eq!(value["method"], "tool/callOrigin");
+            assert_eq!(
+                value["params"]["originItemId"],
+                serde_json::to_value(origin).unwrap()
+            );
+            let decoded = serde_json::from_value::<ServerNotification>(value.clone()).unwrap();
+            assert_eq!(serde_json::to_value(decoded).unwrap(), value);
+        }
+    }
+}

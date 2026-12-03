@@ -548,6 +548,15 @@ enabled = false
                 thread_extensions(
                     &good_config,
                     ThreadExtensionDependencies {
+                        tool_origin_observer: Arc::new(
+                            crate::tool_call_origin::ToolOriginObserver::new(
+                                Arc::new(crate::outgoing_message::OutgoingMessageSender::new(
+                                    tokio::sync::mpsc::channel(1).0,
+                                    codex_analytics::AnalyticsEventsClient::disabled(),
+                                )),
+                                crate::thread_state::ThreadStateManager::new(),
+                            ),
+                        ),
                         sample_responses: Arc::new(
                             crate::thread_sample::SampleResponseRegistry::default(),
                         ),

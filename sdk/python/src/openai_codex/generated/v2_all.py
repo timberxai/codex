@@ -7075,6 +7075,28 @@ class Tool(BaseModel):
     title: str | None = None
 
 
+class ToolCallOriginNotification(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    call_id: Annotated[
+        str,
+        Field(
+            alias="callId",
+            description="The concrete dispatch ID, including code-mode nested dispatches.",
+        ),
+    ]
+    origin_item_id: Annotated[
+        str | None,
+        Field(
+            alias="originItemId",
+            description="The Responses item issuing the call or starting its code-mode cell. Null means the runtime could not establish an origin.",
+        ),
+    ] = None
+    thread_id: Annotated[str, Field(alias="threadId")]
+    turn_id: Annotated[str, Field(alias="turnId")]
+
+
 class ToolExposureSurface(Enum):
     code_mode = "code_mode"
     deferred = "deferred"
@@ -10220,6 +10242,21 @@ class ScheduledTaskSummary(BaseModel):
     name: str
     prompt: str
     schedule: ScheduledTaskSchedule
+
+
+class ToolCallOriginServerNotification(BaseModel):
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    emitted_at_ms: Annotated[
+        int | None,
+        Field(
+            alias="emittedAtMs",
+            description="Unix timestamp (in milliseconds) when app-server emitted this notification.",
+        ),
+    ] = None
+    method: Annotated[Literal["tool/callOrigin"], Field(title="Tool/callOriginNotificationMethod")]
+    params: ToolCallOriginNotification
 
 
 class ThreadStatusChangedServerNotification(BaseModel):
@@ -14493,7 +14530,8 @@ class ThreadSearchPartialServerNotification(BaseModel):
 
 class ServerNotification(
     RootModel[
-        ErrorServerNotification
+        ToolCallOriginServerNotification
+        | ErrorServerNotification
         | ThreadStartedServerNotification
         | ThreadStatusChangedServerNotification
         | ThreadReadStateChangedServerNotification
@@ -14583,7 +14621,8 @@ class ServerNotification(
     ]
 ):
     root: Annotated[
-        ErrorServerNotification
+        ToolCallOriginServerNotification
+        | ErrorServerNotification
         | ThreadStartedServerNotification
         | ThreadStatusChangedServerNotification
         | ThreadReadStateChangedServerNotification

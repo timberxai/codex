@@ -393,6 +393,12 @@ impl MessageProcessor {
                 thread_extensions(
                     config.as_ref(),
                     ThreadExtensionDependencies {
+                        tool_origin_observer: Arc::new(
+                            crate::tool_call_origin::ToolOriginObserver::new(
+                                outgoing.clone(),
+                                thread_state_manager.clone(),
+                            ),
+                        ),
                         sample_responses: Arc::clone(&sample_responses),
                         event_sink: Arc::clone(&extension_event_sink),
                         auth_manager: auth_manager.clone(),

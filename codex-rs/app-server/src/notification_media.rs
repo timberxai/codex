@@ -84,6 +84,7 @@ pub(crate) fn without_notification_media(notification: ServerNotification) -> Se
         | ServerNotification::HookCompleted(_)
         | ServerNotification::TurnDiffUpdated(_)
         | ServerNotification::TurnPlanUpdated(_)
+        | ServerNotification::ToolCallOrigin(_)
         | ServerNotification::ItemGuardianApprovalReviewStarted(_)
         | ServerNotification::ItemGuardianApprovalReviewCompleted(_)
         | ServerNotification::StrictReviewRequired(_)

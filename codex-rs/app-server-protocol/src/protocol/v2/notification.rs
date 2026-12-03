@@ -5,6 +5,20 @@ use crate::TS;
 use serde::Deserialize;
 use serde::Serialize;
 
+/// Dispatch provenance observed after pre-tool hooks, not an execution receipt.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct ToolCallOriginNotification {
+    pub thread_id: String,
+    pub turn_id: String,
+    /// The concrete dispatch ID, including code-mode nested dispatches.
+    pub call_id: String,
+    /// The Responses item issuing the call or starting its code-mode cell.
+    /// Null means the runtime could not establish an origin.
+    pub origin_item_id: Option<String>,
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, JsonSchema, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export_to = "v2/")]

@@ -1,0 +1,30 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "description": "Dispatch provenance observed after pre-tool hooks, not an execution receipt.",
+  "properties": {
+    "callId": {
+      "description": "The concrete dispatch ID, including code-mode nested dispatches.",
+      "type": "string"
+    },
+    "originItemId": {
+      "description": "The Responses item issuing the call or starting its code-mode cell. Null means the runtime could not establish an origin.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "threadId": {
+      "type": "string"
+    },
+    "turnId": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "callId",
+    "threadId",
+    "turnId"
+  ],
+  "title": "ToolCallOriginNotification",
+  "type": "object"
+}

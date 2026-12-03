@@ -7045,6 +7045,34 @@
       ],
       "type": "object"
     },
+    "ToolCallOriginNotification": {
+      "description": "Dispatch provenance observed after pre-tool hooks, not an execution receipt.",
+      "properties": {
+        "callId": {
+          "description": "The concrete dispatch ID, including code-mode nested dispatches.",
+          "type": "string"
+        },
+        "originItemId": {
+          "description": "The Responses item issuing the call or starting its code-mode cell. Null means the runtime could not establish an origin.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "threadId": {
+          "type": "string"
+        },
+        "turnId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "callId",
+        "threadId",
+        "turnId"
+      ],
+      "type": "object"
+    },
     "TrustedContacts": {
       "enum": [
         "check",
@@ -7722,6 +7750,26 @@
   "oneOf": [
     {
       "description": "NEW NOTIFICATIONS",
+      "properties": {
+        "method": {
+          "enum": [
+            "tool/callOrigin"
+          ],
+          "title": "Tool/callOriginNotificationMethod",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/definitions/ToolCallOriginNotification"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "title": "Tool/callOriginNotification",
+      "type": "object"
+    },
+    {
       "properties": {
         "method": {
           "enum": [

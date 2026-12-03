@@ -451,3 +451,95 @@ async fn app_server_blocks_goal_after_repeated_code_mode_host_failures() -> Resu
     assert_eq!(response_mock.requests().len(), 6);
     Ok(())
 }
+
+/// Exercise the real App Server and code-mode host; only model responses are scripted.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn code_mode_nested_dynamic_calls_export_the_original_item() -> Result<()> {
+    use codex_app_server_protocol::DynamicToolFunctionSpec;
+    use codex_app_server_protocol::DynamicToolSpec;
+    use codex_app_server_protocol::JSONRPCMessage;
+    use codex_app_server_protocol::ToolCallOriginNotification;
+    use std::collections::HashSet;
+
+    let server = responses::start_mock_server().await;
+    let mut invocation = responses::ev_custom_tool_call(
+        "outer-call",
+        "exec",
+        "const results = await Promise.all([tools.lookup({key:'A'}), tools.lookup({key:'B'})]); text(JSON.stringify(results));",
+    );
+    invocation["item"]["id"] = json!("item-exec-origin");
+    responses::mount_sse_once(
+        &server,
+        responses::sse(vec![
+            responses::ev_response_created("resp-origin"),
+            invocation,
+            responses::ev_completed("resp-origin"),
+        ]),
+    )
+    .await;
+    responses::mount_sse_once(
+        &server,
+        responses::sse(vec![
+            responses::ev_assistant_message("msg-origin", "Done"),
+            responses::ev_completed("resp-done"),
+        ]),
+    )
+    .await;
+    let home = TempDir::new()?;
+    MockResponsesConfig::new(&server.uri())
+        .enable_feature(Feature::CodeModeOnly)
+        .write(home.path())?;
+    let mut app = TestAppServer::builder()
+        .with_codex_home(home.path())
+        .build_initialized()
+        .await?;
+    let thread = app
+        .start_thread(ThreadStartParams {
+            dynamic_tools: Some(vec![DynamicToolSpec::Function(DynamicToolFunctionSpec {
+                name: "lookup".into(),
+                description: "Look up a key".into(),
+                input_schema: json!({"type":"object", "properties":{"key":{"type":"string"}},
+                                 "required":["key"], "additionalProperties":false}),
+                defer_loading: false,
+            })]),
+            ..Default::default()
+        })
+        .await?;
+    let start = app
+        .send_turn_start_request(TurnStartParams {
+            thread_id: thread.thread.id.clone(),
+            input: vec![UserInput::Text {
+                text: "Look up A and B".into(),
+                text_elements: Vec::new(),
+            }],
+            ..Default::default()
+        })
+        .await?;
+    let _: TurnStartResponse = app.read_response(start).await?;
+    let mut origins = std::collections::HashMap::new();
+    let mut children = HashSet::new();
+    timeout(DEFAULT_READ_TIMEOUT, async {
+        loop {
+            match app.read_next_message().await? {
+                JSONRPCMessage::Notification(notification) if notification.method == "tool/callOrigin" => {
+                    let value: ToolCallOriginNotification = serde_json::from_value(notification.params.context("origin params")?)?;
+                    assert_eq!(value.thread_id, thread.thread.id);
+                    origins.insert(value.call_id, value.origin_item_id);
+                }
+                JSONRPCMessage::Request(request) if request.method == "item/tool/call" => {
+                    let params = request.params.context("tool params")?;
+                    let call = params["callId"].as_str().context("dispatch id")?.to_owned();
+                    assert_ne!(call, "outer-call");
+                    assert_eq!(origins.get(&call), Some(&Some("item-exec-origin".to_owned())));
+                    children.insert(call);
+                    app.send_response(request.id, json!({"contentItems":[{"type":"inputText","text":"checked"}],"success":true})).await?;
+                }
+                JSONRPCMessage::Notification(notification) if notification.method == "turn/completed" => break,
+                _ => {}
+            }
+        }
+        anyhow::Ok(())
+    }).await??;
+    assert_eq!(children.len(), 2);
+    Ok(())
+}
